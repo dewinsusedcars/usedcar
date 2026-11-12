@@ -1,0 +1,64 @@
+{
+  "cars": [
+    {
+      "trans": "Automatic",
+      "displayType": "Coupe",
+      "ownership": "1st owner",
+      "sheet": true,
+      "color": "Silver",
+      "demo": true,
+      "year": 2021,
+      "sold": false,
+      "variant": "F-Type",
+      "type": "luxury",
+      "name": "Jaguar F-Type",
+      "budget": "over-9",
+      "fuel": "Petrol",
+      "photos": [
+        "gallery-jaguar.png"
+      ],
+      "km": 42000,
+      "id": "nightfall"
+    },
+    {
+      "trans": "Automatic",
+      "displayType": "SUV",
+      "ownership": "1st owner",
+      "sheet": true,
+      "color": "Green",
+      "demo": true,
+      "year": 2022,
+      "sold": false,
+      "variant": "X5",
+      "type": "suv",
+      "name": "BMW X5",
+      "budget": "over-9",
+      "fuel": "Diesel",
+      "photos": [
+        "gallery-bmw.png"
+      ],
+      "km": 28000,
+      "id": "wanderer"
+    },
+    {
+      "trans": "Automatic",
+      "displayType": "Sedan",
+      "ownership": "2nd owner",
+      "sheet": true,
+      "color": "Grey",
+      "demo": true,
+      "year": 2020,
+      "sold": false,
+      "variant": "A6",
+      "type": "sedan",
+      "name": "Audi A6",
+      "budget": "over-9",
+      "fuel": "Petrol",
+      "photos": [
+        "gallery-audi.png"
+      ],
+      "km": 36000,
+      "id": "city"
+    }
+  ]
+}
