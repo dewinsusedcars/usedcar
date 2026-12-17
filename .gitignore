@@ -1,4 +1,5 @@
 .admin-config.json
+.admin-config.json.*.tmp
 .catalog.json
 uploads/
 

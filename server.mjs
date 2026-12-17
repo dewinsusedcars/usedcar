@@ -20,6 +20,10 @@ const writeCatalog=cars=>{const tmp=catalogPath+'.tmp';fs.writeFileSync(tmp,JSON
 const text=(value,max=120)=>String(value??'').trim().slice(0,max);
 const json=(res,status,value)=>{const body=JSON.stringify(value);res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Content-Length':Buffer.byteLength(body)});res.end(body)};
 const hash=(password,salt)=>crypto.scryptSync(password,salt,64).toString('hex');
+function passwordConfig(password){
+ const salt=crypto.randomBytes(24).toString('hex');
+ return JSON.stringify({salt,hash:hash(password,salt)});
+}
 const auth=req=>{const token=(req.headers.cookie||'').match(/(?:^|;\s*)dewins_session=([a-f0-9]+)/)?.[1];const expiry=token&&sessions.get(token);if(!expiry||expiry<Date.now()){if(token)sessions.delete(token);return false}return true};
 const body=async req=>{let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>22_000_000)throw Error('Request too large')}return JSON.parse(raw||'{}')};
 const fail=(res,error,status=400)=>json(res,status,{error:String(error.message||error)});
@@ -33,7 +37,7 @@ const server=http.createServer(async(req,res)=>{try{
  if(pathname.startsWith('/api/')){
   if(req.method!=='GET'&&req.headers.origin&&req.headers.origin!==`http://${req.headers.host}`)return fail(res,'Invalid origin',403);
   if(pathname==='/api/status'&&req.method==='GET')return json(res,200,{setupRequired:!fs.existsSync(configPath)});
-  if(pathname==='/api/setup'&&req.method==='POST'){if(fs.existsSync(configPath))return fail(res,'Admin is already configured',409);const data=await body(req);if(typeof data.password!=='string'||data.password.length<10)return fail(res,'Use a password of at least 10 characters');const salt=crypto.randomBytes(24).toString('hex');fs.writeFileSync(configPath,JSON.stringify({salt,hash:hash(data.password,salt)}),{flag:'wx'});return json(res,200,{ok:true})}
+  if(pathname==='/api/setup'&&req.method==='POST'){if(fs.existsSync(configPath))return fail(res,'Admin is already configured',409);const data=await body(req);if(typeof data.password!=='string'||data.password.length<10)return fail(res,'Use a password of at least 10 characters');fs.writeFileSync(configPath,passwordConfig(data.password),{flag:'wx',mode:0o600});return json(res,200,{ok:true})}
   if(pathname==='/api/login'&&req.method==='POST'){if(!fs.existsSync(configPath))return fail(res,'Set up admin first',409);const data=await body(req),saved=JSON.parse(fs.readFileSync(configPath,'utf8'));const expected=Buffer.from(saved.hash,'hex'),actual=Buffer.from(hash(String(data.password||''),saved.salt),'hex');if(!crypto.timingSafeEqual(expected,actual))return fail(res,'Incorrect password',401);const token=crypto.randomBytes(32).toString('hex');sessions.set(token,Date.now()+8*60*60*1000);res.setHeader('Set-Cookie',`dewins_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800`);return json(res,200,{ok:true})}
   if(pathname==='/api/logout'&&req.method==='POST'){const token=(req.headers.cookie||'').match(/dewins_session=([a-f0-9]+)/)?.[1];if(token)sessions.delete(token);res.setHeader('Set-Cookie','dewins_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');return json(res,200,{ok:true})}
   if(pathname==='/api/me'&&req.method==='GET')return json(res,200,{authenticated:auth(req)});
@@ -46,4 +50,21 @@ const server=http.createServer(async(req,res)=>{try{
  if(req.method!=='GET'&&req.method!=='HEAD')return fail(res,'Method not allowed',405);
  const relative=pathname==='/'?'index.html':pathname.replace(/^\//,'');if(relative.split('/').some(part=>part.startsWith('.'))||relative.includes('\\'))return fail(res,'Not found',404);const filename=path.resolve(root,relative);if(!filename.startsWith(root+path.sep))return fail(res,'Not found',404);const stat=fs.statSync(filename,{throwIfNoEntry:false});if(!stat?.isFile())return fail(res,'Not found',404);res.writeHead(200,{'Content-Type':mime(path.extname(filename)),'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'});if(req.method==='HEAD')res.end();else fs.createReadStream(filename).pipe(res);
 }catch(error){fail(res,error,error.code==='ENOENT'?404:400)}});
-server.listen(port,'127.0.0.1',()=>console.log(`DEWINS showroom: http://127.0.0.1:${port}`));
+if(process.argv[2]==='--reset-admin'){
+ const password=process.stdin.isTTY?'':fs.readFileSync(0,'utf8').replace(/\r?\n$/,'');
+ if(password.length<10){
+  console.error('Pipe a password of at least 10 characters to this command.');
+  process.exitCode=1;
+ }else{
+  const temporaryConfig=`${configPath}.${crypto.randomUUID()}.tmp`;
+  try{
+   fs.writeFileSync(temporaryConfig,passwordConfig(password),{flag:'wx',mode:0o600});
+   fs.renameSync(temporaryConfig,configPath);
+  }finally{
+   fs.rmSync(temporaryConfig,{force:true});
+  }
+  console.log('Local admin password updated.');
+ }
+}else{
+ server.listen(port,'127.0.0.1',()=>console.log(`DEWINS showroom: http://127.0.0.1:${port}`));
+}
